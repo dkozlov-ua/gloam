@@ -1,14 +1,16 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Gloam.Services;
+using Hardcodet.Wpf.TaskbarNotification;
 using Xunit;
 
 namespace Gloam.Tests
 {
-    /// <summary>The tray's three icons: all ship, at the tray sizes, and tell the profiles apart.</summary>
+    /// <summary>The tray's three icons: all ship, at the tray sizes, and tell the profiles apart; and the icon shows no tooltip.</summary>
     public sealed class TrayIconTests
     {
         [Theory]
@@ -47,6 +49,29 @@ namespace Gloam.Tests
             Assert.True(MeanChroma(Frame(TrayIcon.MediaIconUri, 16)) > 60);
             double sdr = MeanChroma(Frame(TrayIcon.SdrIconUri, 16));
             Assert.True(sdr < 12, $"SDR chroma {sdr:F0}");
+        }
+
+        [Fact]
+        public void ToolTip_NeverOpens()
+        {
+            // Hardcodet opens its WPF ToolTip at the mouse on every NIN_POPUPOPEN, and Explorer
+            // sends spurious ones after a wake or an unlock. Drive the same private handler the
+            // message sink calls; if a Hardcodet update renames it, this fails rather than passes.
+            WpfTestHost.Run(() =>
+            {
+                using var tray = new TrayIcon(() => { }, () => { }, _ => { }, () => { });
+                tray.Update(Core.DisplayProfileSelection.Media);
+                TaskbarIcon icon = tray.Icon;
+                MethodInfo onToolTipChange = typeof(TaskbarIcon).GetMethod("OnToolTipChange", BindingFlags.Instance | BindingFlags.NonPublic)!;
+                Assert.NotNull(onToolTipChange);
+
+                onToolTipChange.Invoke(icon, [true]);
+                WpfTestHost.Pump(TimeSpan.FromMilliseconds(100));
+
+                Assert.Equal("Gloam · Media", icon.ToolTipText); // still the shell's name for the icon
+                Assert.NotNull(icon.TrayToolTipResolved);
+                Assert.False(icon.TrayToolTipResolved.IsOpen);
+            });
         }
 
         private static BitmapDecoder Decode(string uri)

@@ -64,9 +64,17 @@ namespace Gloam.Services
                 NoLeftClickDelay = true,
                 LeftClickCommand = new RelayCommand(toggleWindow),
             };
+            // No hover tooltip. Hardcodet does not let the shell draw one: it opens a WPF ToolTip
+            // at the mouse, wherever the mouse is, each time Explorer sends NIN_POPUPOPEN, and
+            // Explorer sends those spuriously after a wake or an unlock, so the tooltip popped up
+            // all over the screen. ToolTipText still goes to the shell, as the icon's name for
+            // Narrator and the taskbar settings' icon list; the icon itself shows the profile.
+            _icon.PreviewTrayToolTipOpen += (_, e) => e.Handled = true;
         }
 
-        /// <summary>Shows the selected profile in the icon, the tooltip and the menu's check marks.</summary>
+        internal TaskbarIcon Icon => _icon;
+
+        /// <summary>Shows the selected profile in the icon, the shell's name for it and the menu's check marks.</summary>
         public void Update(DisplayProfileSelection selection)
         {
             _normal.IsChecked = selection == DisplayProfileSelection.Normal;
