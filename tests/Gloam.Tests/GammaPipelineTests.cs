@@ -1,4 +1,7 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Gloam.Core;
 using Xunit;
 
@@ -45,6 +48,62 @@ namespace Gloam.Tests
             Assert.Equal(1, writer.VerifyAndRestoreRamps());
 
             Assert.Equal(applied, ramp.Ramp(Hdr.DeviceName));
+        }
+
+        [Fact]
+        public void Guard_KeepsTryingThroughAShortTransition()
+        {
+            var ramp = new FakeGammaRamp();
+            var writer = new GammaRampWriter(ramp);
+            writer.ApplyGamma(Hdr, GammaMode.Gamma24, 240);
+            ushort[] applied = ramp.Ramp(Hdr.DeviceName)!;
+
+            // A screen turning on: the driver drops the first restores.
+            ramp.Overwrite(Hdr.DeviceName);
+            ramp.DropsWrites = true;
+            for (int i = 1; i < GammaRampWriter.MaxFailedRestores; i++) writer.VerifyAndRestoreRamps();
+            ramp.DropsWrites = false;
+            writer.VerifyAndRestoreRamps();
+
+            Assert.Equal(applied, ramp.Ramp(Hdr.DeviceName));
+        }
+
+        [Fact]
+        public void Guard_GivesUpOnADisplayThatNeverReadsBackWhatWasWritten()
+        {
+            var ramp = new FakeGammaRamp();
+            var writer = new GammaRampWriter(ramp);
+            writer.ApplyGamma(Hdr, GammaMode.Gamma24, 240);
+            ramp.Overwrite(Hdr.DeviceName);
+            ramp.DropsWrites = true;
+            int writes = ramp.Writes;
+
+            for (int i = 0; i < 10; i++) writer.VerifyAndRestoreRamps();
+
+            Assert.Equal(GammaRampWriter.MaxFailedRestores, ramp.Writes - writes);
+        }
+
+        [Fact]
+        public async Task ScreenOn_RestoresARampResetBetweenTheChecks()
+        {
+            using var data = new TempDataScope();
+            var ramp = new FakeGammaRamp();
+            var writer = new GammaRampWriter(ramp);
+            using var apply = new GammaApplyService(writer, new SettingsManager());
+            writer.ApplyGamma(Hdr, GammaMode.Gamma24, 240);
+            ushort[] applied = ramp.Ramp(Hdr.DeviceName)!;
+
+            await apply.RestoreAfterScreenOnAsync(Waits());
+
+            Assert.Equal(applied, ramp.Ramp(Hdr.DeviceName));
+
+            IEnumerable<TimeSpan> Waits()
+            {
+                yield return TimeSpan.Zero;
+                // The driver resets the ramp only after the first check.
+                ramp.Overwrite(Hdr.DeviceName);
+                yield return TimeSpan.Zero;
+            }
         }
 
         [Fact]

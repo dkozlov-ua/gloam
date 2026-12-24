@@ -88,5 +88,11 @@ namespace Gloam.Interop
         
         public const int DISPLAY_DEVICE_ATTACHED_TO_DESKTOP = 0x1;
         public const int DISPLAY_DEVICE_PRIMARY_DEVICE = 0x4;
+
+        /// <summary>On a monitor (not an adapter output): it is the one being driven.</summary>
+        public const int DISPLAY_DEVICE_ACTIVE = 0x1;
+
+        /// <summary>Makes EnumDisplayDevices return a monitor's device interface path as its DeviceID.</summary>
+        public const uint EDD_GET_DEVICE_INTERFACE_NAME = 0x1;
     }
 }

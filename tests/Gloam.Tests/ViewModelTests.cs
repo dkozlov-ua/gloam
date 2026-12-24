@@ -176,6 +176,28 @@ namespace Gloam.Tests
             Assert.True(_ramp.Writes > writes);
         }
 
+        [Fact]
+        public async Task DisplayEvent_StopsTheGuardFromRestoringTheOldDisplaysRamps()
+        {
+            _settings.SetMonitorProfile(@"SIM\1", new MonitorProfileData { GammaMode = GammaMode.Gamma24, Brightness = 30 });
+            _settings.SetMonitorProfile(@"SIM\2", new MonitorProfileData { GammaMode = GammaMode.Gamma24, Brightness = 75 });
+            var vm = Start();
+            AssertRamp(1, GammaMode.Gamma24, new DisplayAdjustments { Brightness = 30 });
+            AssertRamp(2, GammaMode.Gamma24, new DisplayAdjustments { Brightness = 75 });
+
+            // The displays swap names, and Windows resets the ramps.
+            (_monitors.Monitors[0].MonitorDevicePath, _monitors.Monitors[1].MonitorDevicePath) = (@"SIM\2", @"SIM\1");
+            _ramp.Overwrite(@"\\.\DISPLAY1");
+            ushort[] reset = _ramp.Ramp(@"\\.\DISPLAY1")!;
+            Task settled = vm.HandleDisplayEventAsync(TimeSpan.FromMilliseconds(300));
+            await _apply.RestoreAfterScreenOnAsync([TimeSpan.Zero]);
+            Assert.Equal(reset, _ramp.Ramp(@"\\.\DISPLAY1"));
+
+            await settled;
+            AssertRamp(1, GammaMode.Gamma24, new DisplayAdjustments { Brightness = 75 });
+            AssertRamp(2, GammaMode.Gamma24, new DisplayAdjustments { Brightness = 30 });
+        }
+
         #endregion
 
         #region Profiles

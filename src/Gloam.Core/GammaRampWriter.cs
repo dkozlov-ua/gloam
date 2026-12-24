@@ -39,6 +39,7 @@ namespace Gloam.Core
         {
             _lastApplied.Clear();
             _unverifiableDisplays.Clear();
+            _failedRestores.Clear();
         }
 
         // --- Ramp guard ---------------------------------------------------------
@@ -47,9 +48,15 @@ namespace Gloam.Core
         // display still holds the ramp we last applied and restore it when stomped.
 
         // Displays whose drivers transform ramps on write (readback never matches
-        // what we set). Guarded once, then excluded — otherwise we'd "restore" on
-        // every poll and flash the screen.
+        // what we set). Excluded after a few failed restores in a row — otherwise we'd
+        // "restore" on every poll and flash the screen. One failure is not enough: while a
+        // screen turns on, the driver can reset the ramp between our write and the readback.
         private readonly ConcurrentDictionary<string, bool> _unverifiableDisplays = new();
+        private readonly ConcurrentDictionary<string, int> _failedRestores = new();
+        internal const int MaxFailedRestores = 3;
+
+        // The guard's timer and the checks after a screen turns on can overlap.
+        private readonly object _verifyLock = new();
 
         // Drivers may quantize ramp entries (e.g. 10-bit hardware); allow ~0.8% of
         // full scale before calling it an external overwrite. Real stomps (identity
@@ -62,6 +69,11 @@ namespace Gloam.Core
         /// </summary>
         public int VerifyAndRestoreRamps()
         {
+            lock (_verifyLock) return VerifyAndRestoreRampsLocked();
+        }
+
+        private int VerifyAndRestoreRampsLocked()
+        {
             int restored = 0;
             foreach (var kvp in _lastApplied)
             {
@@ -71,7 +83,11 @@ namespace Gloam.Core
                 var snapshot = kvp.Value;
                 try
                 {
-                    if (RampMatchesApplied(device, snapshot)) continue;
+                    if (RampMatchesApplied(device, snapshot))
+                    {
+                        _failedRestores.TryRemove(device, out _);
+                        continue;
+                    }
 
                     Log.Info($"GammaRampWriter: Ramp on {device} was overwritten externally; restoring");
                     if (!_ramp.TryApply(device, snapshot.R, snapshot.G, snapshot.B)) continue;
@@ -91,7 +107,11 @@ namespace Gloam.Core
                         continue;
                     }
 
-                    if (!RampMatchesApplied(device, snapshot))
+                    if (RampMatchesApplied(device, snapshot))
+                    {
+                        _failedRestores.TryRemove(device, out _);
+                    }
+                    else if (_failedRestores.AddOrUpdate(device, 1, (_, count) => count + 1) >= MaxFailedRestores)
                     {
                         _unverifiableDisplays[device] = true;
                         Log.Error($"GammaRampWriter: {device} readback never matches the written ramp; ramp guard disabled for this display");

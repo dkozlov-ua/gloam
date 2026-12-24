@@ -16,7 +16,7 @@ namespace Gloam.DebugMonitors
 
                 Console.WriteLine($"Found {monitors.Count} monitors.");
 
-                var options = new JsonSerializerOptions { WriteIndented = true };
+                var options = new JsonSerializerOptions { WriteIndented = true, IncludeFields = true };
                 foreach (var monitor in monitors)
                 {
                     Console.WriteLine("--------------------------------------------------");

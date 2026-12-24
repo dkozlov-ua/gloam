@@ -43,6 +43,7 @@ put it back on exit. So do some driver control panels and overlay tools.
 **Do this:** nothing, usually. Gloam runs a ramp guard that reads the hardware ramp back on
 a ten-second cadence and restores what it applied when something else stomps it, so the
 correction should return on its own within a few seconds. Wait for it before intervening.
+It also checks right after the screens turn on, when Windows often resets the ramp.
 
 If it does not come back, or you need it back *now*, open the panel and use the refresh
 button in the Display section: it finds the displays again and re-applies every one.

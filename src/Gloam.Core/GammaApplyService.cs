@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace Gloam.Core
 {
@@ -148,6 +149,32 @@ namespace Gloam.Core
                 {
                     Log.Error($"GammaApplyService: clear failed ({monitor.FriendlyName}): {ex.Message}");
                 }
+            }
+        }
+
+        // Waits between the checks after a screen turns on, about 7 s in all.
+        private static readonly TimeSpan[] ScreenOnChecks =
+        [
+            TimeSpan.Zero, TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(4),
+        ];
+
+        /// <summary>
+        /// Checks the ramps at once, and a few more times, after the screens turn on. Windows
+        /// or the driver resets them then, often without a display-change message, and the
+        /// display showed full brightness until the 10 s guard came round: over two weeks on a
+        /// laptop with two external monitors, 95 of 134 resets followed a screen or session
+        /// transition. A check that finds the ramp in place writes nothing.
+        /// </summary>
+        public Task RestoreAfterScreenOnAsync() => RestoreAfterScreenOnAsync(ScreenOnChecks);
+
+        internal async Task RestoreAfterScreenOnAsync(IEnumerable<TimeSpan> waits)
+        {
+            foreach (TimeSpan wait in waits)
+            {
+                await Task.Delay(wait).ConfigureAwait(false);
+                if (Volatile.Read(ref _disposed) != 0) return;
+                _rampWriter.VerifyAndRestoreRamps();
             }
         }
 

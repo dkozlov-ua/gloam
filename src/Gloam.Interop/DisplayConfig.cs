@@ -14,6 +14,7 @@ namespace Gloam.Interop
     {
         private const uint QDC_ONLY_ACTIVE_PATHS = 0x2;
         private const int DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME = 1;
+        private const int DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME = 2;
         private const int DISPLAYCONFIG_DEVICE_INFO_GET_ADVANCED_COLOR_INFO = 9;
         private const int DISPLAYCONFIG_DEVICE_INFO_SET_ADVANCED_COLOR_STATE = 10;
         private const int DISPLAYCONFIG_DEVICE_INFO_GET_SDR_WHITE_LEVEL = 11;
@@ -77,6 +78,21 @@ namespace Gloam.Interop
             public string viewGdiDeviceName;
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct DISPLAYCONFIG_TARGET_DEVICE_NAME
+        {
+            public DISPLAYCONFIG_DEVICE_INFO_HEADER header;
+            public uint flags;
+            public uint outputTechnology;
+            public ushort edidManufactureId;
+            public ushort edidProductCodeId;
+            public uint connectorInstance;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)]
+            public string monitorFriendlyDeviceName;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string monitorDevicePath;
+        }
+
         [StructLayout(LayoutKind.Sequential)]
         private struct DISPLAYCONFIG_GET_ADVANCED_COLOR_INFO
         {
@@ -115,6 +131,9 @@ namespace Gloam.Interop
 
         [DllImport("user32.dll")]
         private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_SOURCE_DEVICE_NAME requestPacket);
+
+        [DllImport("user32.dll")]
+        private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_TARGET_DEVICE_NAME requestPacket);
 
         [DllImport("user32.dll")]
         private static extern int DisplayConfigGetDeviceInfo(ref DISPLAYCONFIG_SDR_WHITE_LEVEL requestPacket);
@@ -172,6 +191,28 @@ namespace Gloam.Interop
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// The device interface path (<c>\\?\DISPLAY#GSM5B08#...</c>) of the monitor that the
+        /// active path of <paramref name="gdiDeviceName"/> drives, or null when unknown.
+        /// </summary>
+        public static string? TryGetMonitorInterfacePath(string gdiDeviceName)
+        {
+            if (!TryGetPathForGdiName(gdiDeviceName, out var adapterId, out _, out uint targetId))
+                return null;
+            var req = new DISPLAYCONFIG_TARGET_DEVICE_NAME
+            {
+                header = new DISPLAYCONFIG_DEVICE_INFO_HEADER
+                {
+                    type = DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+                    size = Marshal.SizeOf<DISPLAYCONFIG_TARGET_DEVICE_NAME>(),
+                    adapterId = adapterId,
+                    id = targetId,
+                }
+            };
+            if (DisplayConfigGetDeviceInfo(ref req) != 0) return null;
+            return string.IsNullOrEmpty(req.monitorDevicePath) ? null : req.monitorDevicePath;
         }
 
         /// <summary>

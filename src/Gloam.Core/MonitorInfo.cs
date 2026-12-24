@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Gloam.Interop;
 
 namespace Gloam.Core
@@ -47,6 +48,8 @@ namespace Gloam.Core
         // DXGI details
         public Dxgi.LUID AdapterLuid { get; set; }
         public uint OutputId { get; set; } // Index in EnumOutputs
+        /// <summary>Valid only in this session, and System.Text.Json cannot write an IntPtr.</summary>
+        [JsonIgnore]
         public IntPtr HMonitor { get; set; }
         public Dxgi.RECT MonitorBounds { get; set; }
 

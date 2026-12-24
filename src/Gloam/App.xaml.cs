@@ -1,8 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using Gloam.Core;
+using Gloam.Interop;
 using Gloam.Services;
 using Gloam.ViewModels;
 using Microsoft.Win32;
@@ -20,6 +22,7 @@ namespace Gloam
         private TrayIcon? _tray;
         private ProfileCommandServer? _profileCommandServer;
         private RegisteredWaitHandle? _showWait;
+        private ScreenPowerNotification? _screenPower;
 
         /// <summary>
         /// Builds the services every mode shares: settings, the displays (real, or the
@@ -98,6 +101,9 @@ namespace Gloam
                 // change or resume; re-apply once the burst settles.
                 SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
                 SystemEvents.PowerModeChanged += OnPowerModeChanged;
+                _screenPower = ScreenPowerNotification.TryRegister(OnScreenPowerChanged);
+                if (_screenPower == null)
+                    Log.Error("App: no screen on/off notifications; the ramp guard alone restores the ramps.");
 
                 // `Gloam.exe --profile-set ...` from a second launch arrives here. It is opened
                 // only now, after every display has its profile, so a launch that started this
@@ -169,8 +175,17 @@ namespace Gloam
                 nameof(OnPowerModeChanged));
         }
 
+        private void OnScreenPowerChanged(ScreenPower state)
+        {
+            if (state != ScreenPower.On) return;
+            // Off the notification's thread, which Windows waits on.
+            SafeAsync.FireAndForget(() => Task.Run(() => _applyService!.RestoreAfterScreenOnAsync()),
+                nameof(OnScreenPowerChanged));
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
+            _screenPower?.Dispose();
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             _showWait?.Unregister(null);

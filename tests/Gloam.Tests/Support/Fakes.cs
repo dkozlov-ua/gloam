@@ -19,12 +19,16 @@ namespace Gloam.Tests
         /// <summary>When false, every write is rejected, like a driver refusing the ramp.</summary>
         public bool Accepts { get; set; } = true;
 
+        /// <summary>When true, writes succeed but the ramp stays as it was, like a driver mid-transition.</summary>
+        public bool DropsWrites { get; set; }
+
         public bool TryApply(string deviceName, double[] lutR, double[] lutG, double[] lutB)
         {
             lock (_lock)
             {
                 if (!Accepts) return false;
                 Writes++;
+                if (DropsWrites) return true;
                 _ramps[deviceName] = (NativeGammaRamp.BuildRampChannel(lutR),
                     NativeGammaRamp.BuildRampChannel(lutG), NativeGammaRamp.BuildRampChannel(lutB));
                 return true;

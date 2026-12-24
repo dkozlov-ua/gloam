@@ -224,6 +224,9 @@ namespace Gloam.ViewModels
         public async Task HandleDisplayEventAsync(TimeSpan settle)
         {
             int seq = Interlocked.Increment(ref _displayEventSeq);
+            // \\.\DISPLAYn may name another monitor from here on. Forget the ramps now, or the
+            // ramp guard could "restore" one monitor's brightness onto another while we wait.
+            _applyService.InvalidateAppliedState();
             await Task.Delay(settle);
             if (seq != Volatile.Read(ref _displayEventSeq)) return; // a newer event supersedes it
 

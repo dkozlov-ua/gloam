@@ -57,6 +57,12 @@ Projects (dependency order): `Gloam.Interop` (raw P/Invoke for DisplayConfig, DX
 3. `GammaRampWriter` writes the LUT through `IGammaRamp` (`NativeGammaRampDevice`, i.e. `SetDeviceGammaRamp`) and skips identical re-applies to avoid flicker.
 4. `NativeGammaRamp` documents the Windows per-entry ramp envelope (`|(ramp[i]>>8) − i| ≤ 128`). One out-of-range entry silently rejects the whole ramp.
 
+### Which monitor an output drives
+
+`EnumDisplayDevices` can list several monitors under one `\\.\DISPLAYn`: a laptop's switched-off panel stays attached to every output of its GPU, ahead of the external monitor. `MonitorManager.SelectAttachedMonitor` takes the one on DisplayConfig's active path, never simply the first. The list changes without a display-change message, and `\\.\DISPLAYn` can move to another monitor, so `MainViewModel.HandleDisplayEventAsync` forgets the applied ramps (keyed by that name) before it waits for the displays to settle.
+
+Windows also resets ramps when the screens turn on, often without a display-change message; `ScreenPowerNotification` triggers `GammaApplyService.RestoreAfterScreenOnAsync` then, instead of leaving it to the 10 s guard.
+
 ### HDR mode
 
 `HdrModeSwitcher` puts every HDR-capable display in the selected profile's mode (HDR for Normal and Media, off for SDR) through `IHdrSwitch`: `NativeHdrSwitch` calls `DisplayConfig.SetHdrState` (Windows 11 24H2's `SET_HDR_STATE`, falling back to `SET_ADVANCED_COLOR_STATE`), and the `Simulator` rewrites its monitor file. `MainViewModel` runs it in the background at startup and on a profile switch only, never after a display change, so a mode set by hand holds until the next switch and Gloam's own mode change cannot loop. After a switch it lists and applies the displays again, since the LUT depends on the mode.

@@ -10,6 +10,9 @@ namespace Gloam.Core
 {
     public class MonitorManager : IMonitorSource
     {
+        // 0x887A0002: the normal end of EnumAdapters1 and EnumOutputs.
+        private const int DxgiErrorNotFound = unchecked((int)0x887A0002);
+
         public List<MonitorInfo> EnumerateMonitors()
         {
             var monitors = new List<MonitorInfo>();
@@ -53,7 +56,7 @@ namespace Gloam.Core
                     IntPtr pAdapter = IntPtr.Zero;
                     hr = factory.EnumAdapters1(adapterIndex, out pAdapter);
                     
-                    if (hr == -2147024896) // DXGI_ERROR_NOT_FOUND (End of enumeration)
+                    if (hr == DxgiErrorNotFound)
                     {
                          break;
                     }
@@ -118,7 +121,7 @@ namespace Gloam.Core
                         IntPtr pOutput = IntPtr.Zero;
                         hr = adapter.EnumOutputs(outputIndex, out pOutput);
                         
-                        if (hr == -2147024896) // DXGI_ERROR_NOT_FOUND
+                        if (hr == DxgiErrorNotFound)
                         {
                             break;
                         }
@@ -257,11 +260,8 @@ namespace Gloam.Core
         {
             // Use EnumDisplayDevices to find friendly name and path
             // Match via monitor.DeviceName (\\.\DISPLAY1)
-            
-            var displayDevice = new User32.DISPLAY_DEVICE();
-            displayDevice.Initialize();
-
-            if (User32.EnumDisplayDevices(monitor.DeviceName, 0, ref displayDevice, 0))
+            if (SelectAttachedMonitor(ListAttachedMonitors(monitor.DeviceName),
+                    DisplayConfig.TryGetMonitorInterfacePath(monitor.DeviceName)) is { } displayDevice)
             {
                 // This gets the Monitor info attached to the adapter output
                 // displayDevice.DeviceID looks like: MONITOR\GSM5B08\{GUID}
@@ -292,6 +292,45 @@ namespace Gloam.Core
             }
         }
         
+        /// <summary>A monitor Windows lists under a display output.</summary>
+        /// <param name="DeviceID">MONITOR\GSM5B08\{class}\0008: the key settings are saved under.</param>
+        /// <param name="InterfacePath">\\?\DISPLAY#GSM5B08#...: what DisplayConfig names the monitor by.</param>
+        internal sealed record AttachedMonitor(string DeviceID, string InterfacePath, string DeviceString, bool IsActive);
+
+        private static List<AttachedMonitor> ListAttachedMonitors(string deviceName)
+        {
+            var attached = new List<AttachedMonitor>();
+            for (uint i = 0; ; i++)
+            {
+                var device = new User32.DISPLAY_DEVICE();
+                device.Initialize();
+                if (!User32.EnumDisplayDevices(deviceName, i, ref device, 0)) return attached;
+
+                var byInterface = new User32.DISPLAY_DEVICE();
+                byInterface.Initialize();
+                bool hasPath = User32.EnumDisplayDevices(deviceName, i, ref byInterface, User32.EDD_GET_DEVICE_INTERFACE_NAME);
+                attached.Add(new AttachedMonitor(
+                    device.DeviceID,
+                    hasPath ? byInterface.DeviceID : string.Empty,
+                    device.DeviceString,
+                    (device.StateFlags & User32.DISPLAY_DEVICE_ACTIVE) != 0));
+            }
+        }
+
+        /// <summary>
+        /// Picks the monitor an output really drives. An output can list several: a laptop's
+        /// switched-off panel stays attached to every output of its GPU, and ahead of the
+        /// external monitor. Taking the first one gave each external monitor the panel's name
+        /// and saved brightness. DisplayConfig's active path decides; the active flag stands in
+        /// when it has no answer.
+        /// </summary>
+        internal static AttachedMonitor? SelectAttachedMonitor(IReadOnlyList<AttachedMonitor> attached, string? activeInterfacePath) =>
+            (string.IsNullOrEmpty(activeInterfacePath)
+                ? null
+                : attached.FirstOrDefault(m => string.Equals(m.InterfacePath, activeInterfacePath, StringComparison.OrdinalIgnoreCase)))
+            ?? attached.FirstOrDefault(m => m.IsActive)
+            ?? attached.FirstOrDefault();
+
         /// <summary>
         /// Reads the raw 128+ byte EDID block for a monitor device from the registry.
         /// </summary>
