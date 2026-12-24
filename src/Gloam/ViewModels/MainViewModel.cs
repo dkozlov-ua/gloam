@@ -48,7 +48,8 @@ namespace Gloam.ViewModels
             Action exit,
             Action<string>? reveal = null,
             HdrModeSwitcher? hdr = null,
-            Action<Action>? background = null)
+            Action<Action>? background = null,
+            Action<string>? openUrl = null)
         {
             _settings = settings ?? throw new ArgumentNullException(nameof(settings));
             _monitorSource = monitorSource ?? throw new ArgumentNullException(nameof(monitorSource));
@@ -62,7 +63,7 @@ namespace Gloam.ViewModels
 
             Media = new MediaProfileViewModel(settings);
             Media.SaveFailed += message => Status = message;
-            Update = new UpdateViewModel(updater, exit);
+            Update = new UpdateViewModel(updater, exit, openUrl ?? (_ => { }));
             _startWithWindows = startup.IsEnabled;
             _selection = settings.ProfileSelection;
 

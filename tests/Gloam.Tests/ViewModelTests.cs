@@ -28,6 +28,8 @@ namespace Gloam.Tests
         private readonly FakeHdrSwitch _hdr;
         private readonly GammaApplyService _apply;
         private readonly List<string> _revealed = [];
+        private readonly List<string> _opened = [];
+        private Exception? _openFailure;
         private int _exits;
 
         public ViewModelTests()
@@ -46,7 +48,12 @@ namespace Gloam.Tests
         {
             var vm = new MainViewModel(_settings, _monitors, _apply, _updater, _startup,
                 post: action => action(), exit: () => _exits++, reveal: _revealed.Add,
-                hdr: new HdrModeSwitcher(_hdr), background: action => action());
+                hdr: new HdrModeSwitcher(_hdr), background: action => action(),
+                openUrl: url =>
+                {
+                    if (_openFailure != null) throw _openFailure;
+                    _opened.Add(url);
+                });
             vm.Start();
             return vm;
         }
@@ -509,7 +516,7 @@ namespace Gloam.Tests
         [Fact]
         public async Task Update_OffersTheNewReleaseThenInstallsItAndExits()
         {
-            UpdateRelease release = FakeUpdater.Release("1.3.0", "Fixes.");
+            UpdateRelease release = FakeUpdater.Release("1.3.0");
             _updater.Check = () => new UpdateCheckResult(UpdateCheckStatus.Available, release, null);
             _updater.Download = _ => @"C:\Updates\Gloam-1.3.0-setup.exe";
             var vm = Start();
@@ -517,8 +524,7 @@ namespace Gloam.Tests
             await vm.Update.ActAsync();
             Assert.Equal("Update to 1.3.0", vm.Update.ActionText);
             Assert.StartsWith("Gloam 1.3.0 is available.", vm.Update.Status);
-            Assert.Equal("Fixes.", vm.Update.Notes);
-            Assert.True(vm.Update.HasNotes);
+            Assert.True(vm.Update.HasReleaseNotes);
             Assert.Equal(0, _exits);
 
             await vm.Update.ActAsync();
@@ -565,16 +571,25 @@ namespace Gloam.Tests
         }
 
         [Fact]
-        public async Task Update_LongNotesAreCut()
+        public async Task Update_ReleaseNotesOpenTheReleasesPage()
         {
-            _updater.Check = () => new UpdateCheckResult(UpdateCheckStatus.Available,
-                FakeUpdater.Release(notes: new string('x', UpdateViewModel.MaxNotesLength + 500)), null);
             var vm = Start();
-
+            vm.Update.ReleaseNotesCommand.Execute(null);
             await vm.Update.ActAsync();
+            Assert.False(vm.Update.HasReleaseNotes); // up to date: nothing to read about
+            Assert.Empty(_opened);
 
-            Assert.Equal(UpdateViewModel.MaxNotesLength + 2, vm.Update.Notes.Length);
-            Assert.EndsWith("\n…", vm.Update.Notes);
+            _updater.Check = () => new UpdateCheckResult(UpdateCheckStatus.Available, FakeUpdater.Release("1.3.0"), null);
+            await vm.Update.ActAsync();
+            vm.Update.ReleaseNotesCommand.Execute(null);
+
+            Assert.True(vm.Update.HasReleaseNotes);
+            Assert.Equal(UpdateService.ReleasesPageUrl + "/tag/v1.3.0", Assert.Single(_opened));
+            Assert.Equal("Update to 1.3.0", vm.Update.ActionText);
+
+            _openFailure = new InvalidOperationException("no browser");
+            vm.Update.ReleaseNotesCommand.Execute(null);
+            Assert.EndsWith("no browser", vm.Update.Status);
         }
 
         #endregion

@@ -16,22 +16,24 @@ namespace Gloam.ViewModels
     /// </summary>
     public sealed class UpdateViewModel : ObservableObject
     {
-        // Release notes are shown as plain text under the offer; a long body is cut so the
-        // window stays on screen. The full notes are on the release page.
-        internal const int MaxNotesLength = 1500;
-
         private readonly IUpdater _updater;
         private readonly Action _exit;
+        private readonly Action<string> _openUrl;
         private UpdateRelease? _available;
 
-        public UpdateViewModel(IUpdater updater, Action exit)
+        /// <param name="openUrl">Opens a web page in the user's browser.</param>
+        public UpdateViewModel(IUpdater updater, Action exit, Action<string> openUrl)
         {
             _updater = updater ?? throw new ArgumentNullException(nameof(updater));
             _exit = exit ?? throw new ArgumentNullException(nameof(exit));
+            _openUrl = openUrl ?? throw new ArgumentNullException(nameof(openUrl));
             ActCommand = new AsyncRelayCommand(ActAsync, () => !IsBusy);
+            ReleaseNotesCommand = new RelayCommand(OpenReleaseNotes);
         }
 
         public IAsyncRelayCommand ActCommand { get; }
+
+        public IRelayCommand ReleaseNotesCommand { get; }
 
         public string Version => "v" + (_updater.CurrentVersion?.ToString(3) ?? "?");
 
@@ -66,19 +68,19 @@ namespace Gloam.ViewModels
 
         public bool HasStatus => Status.Length > 0;
 
-        private string _notes = string.Empty;
-        /// <summary>The newer release's notes; empty until one is found.</summary>
-        public string Notes
+        private string? _releaseNotesUrl;
+        /// <summary>The page with the newer release's notes; null until one is found.</summary>
+        public string? ReleaseNotesUrl
         {
-            get => _notes;
+            get => _releaseNotesUrl;
             private set
             {
-                if (SetProperty(ref _notes, value))
-                    OnPropertyChanged(nameof(HasNotes));
+                if (SetProperty(ref _releaseNotesUrl, value))
+                    OnPropertyChanged(nameof(HasReleaseNotes));
             }
         }
 
-        public bool HasNotes => Notes.Length > 0;
+        public bool HasReleaseNotes => ReleaseNotesUrl != null;
 
         /// <summary>Checks for a newer release, or, once one is found, downloads and installs it.</summary>
         public Task ActAsync() => _available is { } release ? InstallAsync(release) : CheckAsync();
@@ -88,6 +90,7 @@ namespace Gloam.ViewModels
             IsBusy = true;
             ActionText = "Checking…";
             Status = string.Empty;
+            ReleaseNotesUrl = null;
             try
             {
                 UpdateCheckResult check = await _updater.CheckAsync();
@@ -95,9 +98,7 @@ namespace Gloam.ViewModels
                 {
                     case UpdateCheckStatus.Available when check.Release is { } release:
                         string version = Text(release.Version);
-                        Notes = release.Notes.Length > MaxNotesLength
-                            ? release.Notes[..MaxNotesLength].TrimEnd() + "\n…"
-                            : release.Notes;
+                        ReleaseNotesUrl = release.PageUrl;
                         if (!_updater.IsInstallation)
                         {
                             ActionText = "Check for updates";
@@ -153,6 +154,20 @@ namespace Gloam.ViewModels
                 ActionText = $"Update to {version}";
                 Status = $"The update failed: {Reason(ex)}";
                 Log.Error($"UpdateViewModel: updating to {version} failed: {ex}");
+            }
+        }
+
+        private void OpenReleaseNotes()
+        {
+            if (ReleaseNotesUrl is not { } url) return;
+            try
+            {
+                _openUrl(url);
+            }
+            catch (Exception ex)
+            {
+                Status = $"Could not open {url}: {Reason(ex)}";
+                Log.Error($"UpdateViewModel: could not open {url}: {ex}");
             }
         }
 

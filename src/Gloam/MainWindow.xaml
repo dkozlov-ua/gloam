@@ -191,26 +191,54 @@
         <!-- Footer -->
         <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 Background="{DynamicResource LayerFillColorDefaultBrush}" Padding="16,10,12,12">
-            <StackPanel>
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE7E8;" Command="{Binding ExitCommand}"
-                            ToolTip="Exit Gloam" AutomationProperties.Name="Exit" AutomationProperties.AutomationId="Exit" />
-                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xEBE8;" Command="{Binding ExportDiagnosticsCommand}"
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" VerticalAlignment="Center"
+                          AutomationProperties.AutomationId="StartWithWindows" />
+                <!-- Beside the icons, or, while an update is on offer, on a row of its own: the two
+                     buttons do not fit next to Start with Windows. -->
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Grid.Column" Value="1" />
+                            <Setter Property="Margin" Value="8,0,0,0" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Update.HasReleaseNotes}" Value="True">
+                                    <Setter Property="Grid.Row" Value="2" />
+                                    <Setter Property="Grid.Column" Value="0" />
+                                    <Setter Property="Grid.ColumnSpan" Value="3" />
+                                    <Setter Property="Margin" Value="0,10,0,0" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <Button Content="Release notes" Command="{Binding Update.ReleaseNotesCommand}" Margin="0,0,8,0"
+                            ToolTip="What is new in this version, in your browser"
+                            Visibility="{Binding Update.HasReleaseNotes, Converter={StaticResource BoolToVisibility}}"
+                            AutomationProperties.AutomationId="ReleaseNotes" />
+                    <Button Content="{Binding Update.ActionText}" Command="{Binding Update.ActCommand}"
+                            AutomationProperties.AutomationId="Update" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                    <Button Style="{StaticResource IconButton}" Content="&#xEBE8;" Command="{Binding ExportDiagnosticsCommand}"
                             ToolTip="Export diagnostics (logs, settings and display details, for a bug report)"
                             AutomationProperties.Name="Export diagnostics" AutomationProperties.AutomationId="ExportDiagnostics" />
-                    <Button DockPanel.Dock="Right" Content="{Binding Update.ActionText}" Command="{Binding Update.ActCommand}" Margin="8,0,0,0"
-                            AutomationProperties.AutomationId="Update" />
-                    <CheckBox Content="Start with Windows" IsChecked="{Binding StartWithWindows}" VerticalAlignment="Center"
-                              AutomationProperties.AutomationId="StartWithWindows" />
-                </DockPanel>
-                <TextBlock Text="{Binding Update.Status}" Style="{StaticResource Detail}" Margin="0,8,0,0"
+                    <Button Style="{StaticResource IconButton}" Content="&#xE7E8;" Command="{Binding ExitCommand}"
+                            ToolTip="Exit Gloam" AutomationProperties.Name="Exit" AutomationProperties.AutomationId="Exit" />
+                </StackPanel>
+                <TextBlock Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding Update.Status}" Style="{StaticResource Detail}" Margin="0,8,0,0"
                            Visibility="{Binding Update.HasStatus, Converter={StaticResource BoolToVisibility}}"
                            AutomationProperties.AutomationId="UpdateStatus" />
-                <ScrollViewer MaxHeight="120" Margin="0,6,0,0" VerticalScrollBarVisibility="Auto"
-                              Visibility="{Binding Update.HasNotes, Converter={StaticResource BoolToVisibility}}">
-                    <TextBlock Text="{Binding Update.Notes}" Style="{StaticResource Detail}" AutomationProperties.AutomationId="UpdateNotes" />
-                </ScrollViewer>
-            </StackPanel>
+            </Grid>
         </Border>
     </Grid>
 </Window>

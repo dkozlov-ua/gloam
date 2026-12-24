@@ -153,8 +153,8 @@ namespace Gloam.Tests
             Installed.Add((setupPath, sha256));
         }
 
-        public static UpdateRelease Release(string version = "1.3.0", string notes = "Better things.") =>
-            new(Version.Parse(version), "v" + version, notes,
+        public static UpdateRelease Release(string version = "1.3.0") =>
+            new(Version.Parse(version), "v" + version,
                 $"https://github.com/dkozlov-ua/gloam/releases/download/v{version}/Gloam-{version}-setup.exe",
                 new string('a', 64), 1000);
     }

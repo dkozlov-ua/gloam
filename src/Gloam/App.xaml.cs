@@ -27,9 +27,10 @@ namespace Gloam
         /// <summary>
         /// Builds the services every mode shares: settings, the displays (real, or the
         /// <see cref="Simulator"/> the environment names), the apply pipeline, the HDR switch,
-        /// and how a saved file is shown (Explorer, or the simulator's record of it).
+        /// how a saved file is shown and how a web page is opened (Explorer and the browser, or
+        /// the simulator's record of them).
         /// </summary>
-        internal static (SettingsManager Settings, IMonitorSource Monitors, GammaApplyService Apply, HdrModeSwitcher Hdr, Action<string> Reveal) CreateServices()
+        internal static (SettingsManager Settings, IMonitorSource Monitors, GammaApplyService Apply, HdrModeSwitcher Hdr, Action<string> Reveal, Action<string> OpenUrl) CreateServices()
         {
             var settings = new SettingsManager();
             Simulator? simulator = Simulator.FromEnvironment();
@@ -39,8 +40,11 @@ namespace Gloam
             Action<string> reveal = simulator != null
                 ? simulator.Reveal
                 : path => Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+            Action<string> openUrl = simulator != null
+                ? simulator.Reveal
+                : url => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose();
             var hdr = new HdrModeSwitcher(simulator ?? (IHdrSwitch)new NativeHdrSwitch());
-            return (settings, monitors, apply, hdr, reveal);
+            return (settings, monitors, apply, hdr, reveal, openUrl);
         }
 
         protected override void OnStartup(StartupEventArgs e)
@@ -61,7 +65,7 @@ namespace Gloam
                     Log.Info(message);
                 base.OnStartup(e);
 
-                var (settings, monitors, apply, hdr, reveal) = CreateServices();
+                var (settings, monitors, apply, hdr, reveal, openUrl) = CreateServices();
                 _applyService = apply;
 
                 var updater = new UpdateService();
@@ -83,7 +87,8 @@ namespace Gloam
                     post: action => Dispatcher.BeginInvoke(action),
                     exit: Shutdown,
                     reveal: reveal,
-                    hdr: hdr);
+                    hdr: hdr,
+                    openUrl: openUrl);
                 _window = new MainWindow(_viewModel);
                 MainWindow = _window;
 

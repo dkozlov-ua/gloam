@@ -166,6 +166,20 @@ public sealed class WindowUiTests : IDisposable
     }
 
     [Fact]
+    public void The_flyout_keeps_its_bottom_edge_when_its_content_grows()
+    {
+        var window = _app.Start()!;
+        var before = window.Current.BoundingRectangle;
+
+        window.ById("ExportDiagnostics").Invoke(); // adds a status line, as an update check does
+        window.ById("Status");
+
+        Ui.Until(() => window.Current.BoundingRectangle.Height > before.Height, "the flyout to grow");
+        Ui.Until(() => Math.Abs(window.Current.BoundingRectangle.Bottom - before.Bottom) <= 2,
+            "the flyout to stay in its corner", TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
     public void Export_diagnostics_saves_a_bundle_in_the_data_folder_and_shows_it()
     {
         var window = _app.Start()!;

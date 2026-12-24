@@ -21,6 +21,7 @@ namespace Gloam
 
         private DateTime _hiddenAtUtc = DateTime.MinValue;
         private bool _closing;
+        private bool _placed;
 
         public MainWindow(MainViewModel viewModel)
         {
@@ -30,6 +31,12 @@ namespace Gloam
 
             SourceInitialized += (_, _) => Dwm.TryRoundCorners(new WindowInteropHelper(this).Handle);
 
+            // The window sizes itself to its content and would grow downwards, off the screen: a
+            // status line appearing keeps it in its corner instead.
+            SizeChanged += (_, _) =>
+            {
+                if (_placed) Place();
+            };
             Deactivated += (_, _) => HideFlyout();
             PreviewKeyDown += (_, e) =>
             {
@@ -59,6 +66,7 @@ namespace Gloam
                 Top = -32000;
                 Show();
                 Place();
+                _placed = true;
             }
             Activate();
         }
@@ -67,6 +75,7 @@ namespace Gloam
         {
             if (!IsVisible) return;
             _hiddenAtUtc = DateTime.UtcNow;
+            _placed = false;
             Hide();
         }
 

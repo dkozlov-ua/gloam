@@ -59,7 +59,7 @@ namespace Gloam.Tests
             Assert.Equal("v1.11.0", release.Tag);
             Assert.Equal($"{Prefix}v1.11.0/Gloam-1.11.0-setup.exe", release.DownloadUrl);
             Assert.Equal(ValidSha, release.Sha256);
-            Assert.Equal("Notes for v1.11.0", release.Notes);
+            Assert.Equal("https://github.com/dkozlov-ua/gloam/releases/tag/v1.11.0", release.PageUrl);
         }
 
         [Fact]
@@ -356,7 +356,7 @@ namespace Gloam.Tests
             => new(UpdateService.CreateClient(handler), _tempDir, new Version(1, 10, 8));
 
         private static UpdateRelease ReleaseFor(byte[] payload)
-            => new(new Version(1, 11, 0), "v1.11.0", "",
+            => new(new Version(1, 11, 0), "v1.11.0",
                    $"{Prefix}v1.11.0/Gloam-1.11.0-setup.exe",
                    Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant(),
                    payload.Length);

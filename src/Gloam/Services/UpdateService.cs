@@ -30,7 +30,7 @@ namespace Gloam.Services
     /// Nothing is checked by itself. "Check for updates" in Gloam's window asks GitHub for the
     /// repository's latest release (<see cref="UpdateRepo"/>; a draft or a prerelease is never
     /// "latest") and compares its vX.Y.Z tag with the running version. A newer one is offered
-    /// with its notes, and Install downloads its Gloam-X.Y.Z-setup.exe, checks it against the
+    /// with a link to its notes, and Install downloads its Gloam-X.Y.Z-setup.exe, checks it against the
     /// SHA-256 GitHub itself publishes for the asset (its "digest"; a release without one is
     /// not offered), and runs it silently. The setup (installer\Gloam.iss) waits for this
     /// process to exit, puts the new version's files into the installation's folder and starts
@@ -222,7 +222,6 @@ namespace Gloam.Services
                     return UpdateCheckResult.Available(new UpdateRelease(
                         version,
                         tag,
-                        (GetString(root, "body") ?? "").Trim(),
                         url,
                         digest.Groups[1].Value.ToLowerInvariant(),
                         size));
@@ -374,10 +373,16 @@ namespace Gloam.Services
     public sealed record UpdateRelease(
         Version Version,
         string Tag,
-        string Notes,
         string DownloadUrl,
         string Sha256,
-        long Size);
+        long Size)
+    {
+        /// <summary>
+        /// The release's page, which shows its notes. Built from the tag, already checked to be
+        /// vX.Y.Z, rather than taken from GitHub's answer: it is opened in the browser.
+        /// </summary>
+        public string PageUrl => $"{UpdateService.ReleasesPageUrl}/tag/{Tag}";
+    }
 
     public enum UpdateCheckStatus
     {

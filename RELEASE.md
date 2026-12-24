@@ -66,8 +66,8 @@ Inno Setup's standard switches work (`/SILENT`, `/VERYSILENT`, `/LOG=<file>`).
 
 ### Release notes
 
-`publish.ps1` makes the notes the release body, and *Check for Updates* shows them as plain
-text above *Install*. Write them for someone deciding whether to install now: what changed
+`publish.ps1` makes the notes the release body, and *Release notes*, beside the update button,
+opens that page. Write them for someone deciding whether to install now: what changed
 for them, and what they need to do about it (usually nothing).
 
 State plainly when a change affects what the displays show (LUT math, the gamma or dimming

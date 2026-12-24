@@ -5,9 +5,11 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Gloam.Core;
+using Gloam.Services;
 using Gloam.TestSupport;
 using Gloam.ViewModels;
 using Xunit;
@@ -36,8 +38,12 @@ namespace Gloam.Tests
                 {
                     Monitors = { FakeMonitorSource.Monitor(1, hdr: true, white: 240), FakeMonitorSource.Monitor(2, hdr: false) },
                 };
+                var updater = new FakeUpdater
+                {
+                    Check = () => new UpdateCheckResult(UpdateCheckStatus.Available, FakeUpdater.Release("10.20.30"), null),
+                };
                 using var apply = new GammaApplyService(new GammaRampWriter(new FakeGammaRamp()), settings);
-                using var vm = new MainViewModel(settings, monitors, apply, new FakeUpdater(), new FakeStartupRegistration(),
+                using var vm = new MainViewModel(settings, monitors, apply, updater, new FakeStartupRegistration(),
                     post: action => action(), exit: () => { });
                 vm.Start();
                 vm.Media.OverrideBrightness = true;
@@ -90,6 +96,21 @@ namespace Gloam.Tests
                     }
                     output.WriteLine($"Flyout rendered to {path}");
 
+                    // With an update on offer, its two buttons fit and the footer stays whole.
+                    vm.Update.ActAsync().GetAwaiter().GetResult();
+                    window.UpdateLayout();
+                    var root = (FrameworkElement)window.Content;
+                    AssertRowFits(root, "StartWithWindows", "ExportDiagnostics", "Exit");
+                    AssertRowFits(root, "ReleaseNotes", "Update");
+                    string updatePath = Path.Combine(Path.GetTempPath(), "GloamFlyoutUpdate.png");
+                    using (var file = File.Create(updatePath))
+                    {
+                        var encoder = new PngBitmapEncoder();
+                        encoder.Frames.Add(BitmapFrame.Create(Render(window)));
+                        encoder.Save(file);
+                    }
+                    output.WriteLine($"Flyout with an update rendered to {updatePath}");
+
                     // Text and controls were drawn: plenty of pixels differ from the background.
                     Assert.True(DistinctFromCorner(bitmap) > 0.03, "The flyout rendered (almost) blank.");
                 }
@@ -98,6 +119,21 @@ namespace Gloam.Tests
                     window.CloseForExit();
                 }
             });
+        }
+
+        /// <summary>These controls, left to right, are neither cut off nor overlapping.</summary>
+        private static void AssertRowFits(FrameworkElement root, params string[] ids)
+        {
+            double right = 0;
+            foreach (string id in ids)
+            {
+                var control = Descendants(root).OfType<FrameworkElement>().Single(e => AutomationProperties.GetAutomationId(e) == id);
+                Assert.True(LayoutInformation.GetLayoutClip(control) == null, $"{id} is cut off.");
+                double left = control.TranslatePoint(new Point(0, 0), root).X;
+                Assert.True(left >= right, $"{id} overlaps its neighbour.");
+                right = left + control.ActualWidth;
+            }
+            Assert.True(right <= root.ActualWidth, $"{ids[^1]} runs off the window.");
         }
 
         private static RenderTargetBitmap Render(Window window)

@@ -60,7 +60,7 @@ Each release carries one asset, `Gloam-X.Y.Z-setup.exe`: the setup for a self-co
 
 Gloam installs into `%LOCALAPPDATA%\Programs\Gloam`, a fixed folder that every update replaces in place, and adds **Gloam** to the Start menu and to Settings > Apps > Installed apps. No administrator prompt.
 
-**Check for updates** asks GitHub for the latest release. When that release is newer, Gloam shows its notes and the button becomes **Update to X.Y.Z**. Updating downloads the setup, checks it against the SHA-256 that GitHub publishes for it, closes Gloam, runs the setup, and starts Gloam again. Nothing is checked unless you ask.
+**Check for updates** asks GitHub for the latest release. When that release is newer, the button becomes **Update to X.Y.Z** and **Release notes** opens the release's page in your browser. Updating downloads the setup, checks it against the SHA-256 that GitHub publishes for it, closes Gloam, runs the setup, and starts Gloam again. Nothing is checked unless you ask.
 
 To uninstall, use Settings > Apps > Installed apps. Settings in `%LOCALAPPDATA%\Gloam` are kept.
 
